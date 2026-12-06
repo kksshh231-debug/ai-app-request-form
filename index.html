@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI 앱 · 프로그램 개발 요청서 작성기 (완전판 v4 · GUI 조립기 통합)</title>
+<title>AI 앱 · 프로그램 개발 요청서 작성기 (완전판 v4.1 · GUI 조립기 통합)</title>
 <style>
   @page { size: A4; margin: 12mm; }
   :root {
@@ -254,6 +254,8 @@
   #gbPrintSpec th { background: #eef4ff; }
   @media print {
     .ui-tabs, #pane-gui, #gbToast { display: none !important; }
+    /* 다른 탭을 보고 있어도 손그림 스케치는 인쇄물에 함께 나오게 */
+    #pane-sketch[hidden] { display: block !important; }
     #gbPrintSpec { display: block !important; }
   }
 
@@ -804,6 +806,8 @@
         <button type="button" class="ui-tab" id="uiTabSketch" role="tab" onclick="switchUiTab('sketch')">✏️ 자유 손그림 스케치</button>
       </div>
 
+      <div class="tip-box" style="margin-top:8px;">상단 <strong>✨ 예시 채우기</strong>는 <strong>요청서 + 이 조립기 배치</strong>를 함께 예시로 채웁니다. 조립기 안의 <strong>✨ 예시(런처)</strong>는 <strong>화면 배치만</strong> 바꿉니다.</div>
+
       <div class="ui-pane" id="pane-gui">
         <div id="gbApp">
 <div class="topbar">
@@ -813,7 +817,7 @@
   </div>
   <div class="gb-btn-row">
     <button class="gb-btn" onclick="gbToggleTheme()" id="gbThemeBtn">🌙 다크</button>
-    <button class="gb-btn" onclick="gbLoadSample()">✨ 예시(런처)</button>
+    <button class="gb-btn" onclick="gbLoadSample()" title="화면 배치만 예시(런처)로 바꿉니다 (요청서 내용은 그대로)">✨ 예시(런처)</button>
     <button class="gb-btn" onclick="gbUndo()">↩️ 되돌리기</button>
     <button class="gb-btn" onclick="gbExportJson()">💾 백업</button>
     <button class="gb-btn" onclick="document.getElementById('gbImportFile').click()">📥 불러오기</button>
@@ -1121,6 +1125,7 @@ window.addEventListener("beforeprint", renderGuiPrintSpec);
 const canvas = document.getElementById("sketchCanvas");
 const ctx = canvas.getContext("2d");
 let drawing = false;
+let sketchDrawn = false;
 
 function showToast(msg) {
   const el = document.getElementById("toast");
@@ -1148,6 +1153,7 @@ function getPos(e) {
 }
 function startDraw(e) {
   drawing = true;
+  sketchDrawn = true;
   const p = getPos(e);
   ctx.beginPath();
   ctx.moveTo(p.x, p.y);
@@ -1176,6 +1182,7 @@ canvas.addEventListener("touchend", endDraw);
 
 function clearCanvas() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  sketchDrawn = false;
   saveState(false);
   showToast("스케치를 지웠습니다.");
 }
@@ -1204,13 +1211,21 @@ function applyData(data) {
     });
   }
   syncEcosystems();
-  if (data.guiState && typeof gbSetState === "function") { try { gbSetState(data.guiState); } catch (e) {} }
+  // GUI 조립기 상태: 백업에 설계도가 있으면 그대로, 없으면(예전 백업·요청서만 있는 파일) 빈 조립기로 맞춤
+  if (typeof gbSetState === "function") {
+    try {
+      if (data.guiState && Array.isArray(data.guiState.gadgets)) gbSetState(data.guiState);
+      else if (data.fields || data.checks) gbSetState({ winTitle: "내 프로그램 v1.0", winW: 680, winH: 440, dark: false, gadgets: [] });
+    } catch (e) {}
+  }
   if (typeof renderGuiPrintSpec === "function") renderGuiPrintSpec();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (data.sketch && data.sketch.startsWith("data:image")) {
+  sketchDrawn = false;
+  if (data.sketch && String(data.sketch).startsWith("data:image")) {
     const img = new Image();
     img.onload = () => ctx.drawImage(img, 0, 0);
     img.src = data.sketch;
+    sketchDrawn = true;
   }
 }
 
@@ -1320,6 +1335,7 @@ function buildMarkdown() {
   (c.uiOpt || []).forEach(x => lines.push(`- ${x}`));
   if (f.uiMemo) lines.push(`- **화면 배치 메모**: ${f.uiMemo}`);
   if (f.emptyText) lines.push(`- **빈 화면·버튼 문구**: ${f.emptyText}`);
+  if (sketchDrawn) lines.push(`- **화면 스케치**: ✏️ 자유 손그림 스케치에 배치 그림이 있음 (요청서 글에는 그림이 담기지 않으니 인쇄/PDF와 함께 전달)`);
 
   const gs = collectGuiState();
   if (gs && gs.gadgets && gs.gadgets.length) {
@@ -1423,7 +1439,7 @@ function clearAll() {
 }
 
 function loadExample() {
-  if (!confirm("현재 칸에 예시 내용을 채워 넣을까요?")) return;
+  if (!confirm("요청서 항목과 GUI 조립기 배치를 모두 예시로 채울까요?\n지금 쓰던 내용은 예시 내용으로 덮어씁니다.")) return;
   applyData({
     fields: {
       appName: "내 폴더 자동 정리기",
@@ -1434,12 +1450,18 @@ function loadExample() {
       readTarget: "사용자가 선택한 대상 폴더 (기본값: 윈도우 다운로드 폴더)",
       saveTarget: "선택한 폴더 안의 [문서], [이미지], [설치파일], [압축파일] 하위 폴더",
       uiMemo: "상단 폴더 선택 + 왼쪽 분류 규칙 체크 + 가운데 이동 예정 목록 미리보기 + 하단 [미리보기]/[정리 시작] 버튼",
+      emptyText: "정리할 파일이 없을 때 \"아직 정리할 파일이 없습니다\" 안내와 [폴더 다시 고르기] 버튼 표시",
       f1: "폴더 스캔 및 미리보기",
       f1r: "정리 버튼 누르기 전 어떤 파일이 어느 폴더로 이동할지 목록으로 먼저 표시 (숨김/시스템 파일 제외)",
       f2: "안전한 파일 이동 및 되돌리기",
       f2r: "같은 이름의 파일은 덮어쓰지 않고 (1), (2) 붙이기. 방금 정리한 1회는 [원래대로 되돌리기] 지원",
       f3: "진행률 및 로그 표시",
       f3r: "파일이 많을 때 하단에 진행률(%)과 현재 옮기는 파일명을 실시간 표시",
+      f4: "정리 결과 요약 저장",
+      f4r: "정리 후 옮긴 파일 수·용량·실패 목록을 summary.txt로 저장 (예: 120개 3.4GB 이동, 실패 0건)",
+      extApi: "없음 (인터넷 없이 완전 오프라인 동작, 업데이트 확인도 하지 않음)",
+      extraGuard: "다운로드 폴더 밖의 파일은 절대 건드리지 말고, [정리 시작]을 누르기 전에는 실제로 아무 파일도 옮기지 않기",
+      authorInfo: "제작자: 나(개인용) · 정보창에 '개인용, 재배포 및 상업적 이용 금지' 표시",
       outScope: "클라우드(구글 드라이브) 연동, 윈도우 시작 시 자동 실행",
       pending: "다크모드 기본 적용 여부, 트레이 최소화 필요 여부",
       done1: "한글·공백이 들어간 파일 100개를 옮겨도 이름이 깨지지 않고 이동한다",
@@ -1483,10 +1505,13 @@ function loadExample() {
         "기능을 고칠 때마다 [완료·적용 / 질문답변 / 추가후삭제 / 미결정] 표를 함께 갱신해 주기",
         "실제 내 기기에서 확인해야 할 테스트 체크리스트(버튼별 확인 항목) 함께 주기"
       ]
-    }
+    },
+    sketch: "",
+    guiState: (typeof gbSampleState === "function" ? gbSampleState() : null)
   });
   saveState(false);
-  showToast("예시 내용을 채웠습니다.");
+  if (collectGuiState() && collectGuiState().gadgets.length && typeof switchUiTab === "function") switchUiTab("gui");
+  showToast("요청서 항목과 GUI 조립기 배치를 예시로 채웠습니다.");
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -1636,6 +1661,16 @@ function gbUpdateWindowMeta() {
   gbSaveLocal();
 }
 
+function gbClampToWindow() {
+  // 창 크기를 줄였을 때 가젯이 창 밖으로 나가 있으면 안으로 당겨 넣음
+  gbState.gadgets.forEach(g => {
+    g.w = Math.max(30, Math.min(g.w, gbState.winW));
+    g.h = Math.max(20, Math.min(g.h, gbState.winH - 30));
+    g.x = Math.max(0, Math.min(g.x, gbState.winW - 20));
+    g.y = Math.max(0, Math.min(g.y, gbState.winH - 50));
+  });
+}
+
 function gbApplyPreset() {
   const val = document.getElementById("gbWinPreset").value;
   if (val === "custom") return;
@@ -1643,6 +1678,8 @@ function gbApplyPreset() {
   gbPushUndo();
   gbState.winW = w; gbState.winH = h;
   gbSyncWindowInputs();
+  gbClampToWindow();
+  gbRenderAll();
   gbSaveLocal();
 }
 
@@ -1651,7 +1688,9 @@ function gbSetCustomSize() {
   gbState.winW = Math.max(260, Math.min(1100, Number(document.getElementById("gbWinW").value) || 680));
   gbState.winH = Math.max(220, Math.min(900, Number(document.getElementById("gbWinH").value) || 440));
   document.getElementById("gbWinPreset").value = "custom";
+  gbClampToWindow();
   gbRenderWindowSize();
+  gbRenderAll();
   gbSaveLocal();
 }
 
@@ -1810,8 +1849,13 @@ function gbRenderLayers() {
 
 function gbUpdateAlignButtons() {
   const dis = gbSelectedIds.length < 2;
-  ["alLeft","alHCenter","alRight","alTop","alBottom","alSameW","alSameH","alDistH","alDistV"].forEach(id => {
+  const dis3 = gbSelectedIds.length < 3;
+  ["alLeft","alHCenter","alRight","alTop","alBottom","alSameW","alSameH"].forEach(id => {
     document.getElementById(id).disabled = dis;
+  });
+  // 가로/세로 간격 맞춤은 3개 이상일 때만 의미가 있음
+  ["alDistH","alDistV"].forEach(id => {
+    document.getElementById(id).disabled = dis3;
   });
 }
 
@@ -2036,6 +2080,7 @@ document.getElementById("gbMockCanvas").addEventListener("touchmove", (e) => {
 function gbAlignSelected(mode) {
   const items = gbState.gadgets.filter(g => gbSelectedIds.includes(g.id) && !g.locked);
   if (items.length < 2) return;
+  if ((mode === "distH" || mode === "distV") && items.length < 3) { gbShowToast("가로/세로 간격 맞춤은 3개 이상 선택해야 합니다."); return; }
   gbPushUndo();
   const minX = Math.min(...items.map(g => g.x));
   const maxR = Math.max(...items.map(g => g.x + g.w));
@@ -2139,6 +2184,29 @@ function gbLoadSample() {
   gbShowToast("예시 화면을 불러왔습니다.");
 }
 
+function gbSampleState() {
+  return {
+    winTitle: "내 폴더 자동 정리기 v1.0",
+    winW: 680, winH: 440, dark: false,
+    gadgets: [
+      { id: "x1", type: "group", x: 10, y: 10, w: 660, h: 70, text: "정리할 폴더", note: "" },
+      { id: "x2", type: "path", x: 20, y: 34, w: 530, h: 30, text: "C:\\Users\\me\\Downloads", note: "기본값은 윈도우 다운로드 폴더, [찾기]로 변경" },
+      { id: "x3", type: "button", x: 560, y: 34, w: 100, h: 30, text: "폴더 선택", note: "폴더 선택창을 열어 경로 변경" },
+      { id: "x4", type: "group", x: 10, y: 90, w: 660, h: 96, text: "분류 규칙", note: "" },
+      { id: "x5", type: "checkbox", x: 20, y: 112, w: 150, h: 26, text: "문서 (.docx .pdf)", note: "→ [문서] 폴더로 이동" },
+      { id: "x6", type: "checkbox", x: 180, y: 112, w: 150, h: 26, text: "이미지 (.jpg .png)", note: "→ [이미지] 폴더로 이동" },
+      { id: "x7", type: "checkbox", x: 340, y: 112, w: 170, h: 26, text: "설치파일 (.exe .msi)", note: "→ [설치파일] 폴더로 이동" },
+      { id: "x8", type: "checkbox", x: 520, y: 112, w: 145, h: 26, text: "압축파일 (.zip)", note: "→ [압축파일] 폴더로 이동" },
+      { id: "x9", type: "checkbox", x: 20, y: 146, w: 240, h: 26, text: "숨김·시스템 파일 제외", note: "정리 대상에서 빼기" },
+      { id: "x10", type: "label", x: 10, y: 196, w: 220, h: 24, text: "이동 예정 미리보기:", note: "" },
+      { id: "x11", type: "list", x: 10, y: 224, w: 660, h: 112, text: "파일 이름, 확장자, 이동할 폴더, 크기", note: "정리 전에 무엇이 어디로 갈지 먼저 표시" },
+      { id: "x12", type: "button", x: 350, y: 350, w: 110, h: 36, text: "미리보기", note: "목록만 다시 계산 (파일은 그대로)" },
+      { id: "x13", type: "button", x: 470, y: 350, w: 110, h: 36, text: "정리 시작", note: "확인 팝업 후 이동, 직전 1회 되돌리기 가능" },
+      { id: "x14", type: "progress", x: 10, y: 388, w: 300, h: 18, text: "진행률 0%", note: "이동 중 진행률 표시" }
+    ]
+  };
+}
+
 function gbBuildSpecText() {
   const lines = [];
   lines.push(`# GUI 기본틀 설계도: ${gbState.winTitle}`);
@@ -2147,7 +2215,7 @@ function gbBuildSpecText() {
   lines.push(`| 번호 | 종류 | 표시 문구 / 내용 | 위치 (X, Y) | 크기 (W × H) | 동작 메모 |`);
   lines.push(`| --- | --- | --- | --- | --- | --- |`);
   gbState.gadgets.forEach((g, i) => {
-    lines.push(`| ${i + 1} | ${GB_TYPE_LABELS[g.type] || g.type} | ${g.text} | (${g.x}, ${g.y}) | ${g.w} × ${g.h} | ${g.note || "-"} |`);
+    lines.push(`| ${i + 1} | ${mdCell(GB_TYPE_LABELS[g.type] || g.type)}${g.hidden ? " (숨김)" : ""} | ${mdCell(g.text)} | (${g.x}, ${g.y}) | ${g.w} × ${g.h} | ${mdCell(g.note || "-")} |`);
   });
   lines.push(``);
   lines.push(`위 좌표·크기 비율과 동작 메모를 기본틀(와이어프레임)로 참고해서 실제 GUI 레이아웃을 구성해 주세요.`);
