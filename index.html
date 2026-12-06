@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI 앱 · 프로그램 개발 요청서 작성기 (완전판)</title>
+<title>AI 앱 · 프로그램 개발 요청서 작성기 (완전판 v4 · GUI 조립기 통합)</title>
 <style>
   @page { size: A4; margin: 12mm; }
   :root {
@@ -219,6 +219,339 @@
     .func-card { background: #fff; border-color: #d0d7de; }
     canvas#sketchCanvas { height: 145px; border-style: solid; border-color: #b8c0cc; }
   }
+
+  /* ===== 🧩 GUI 가젯 조립기 (v2) 임베드 ===== */
+  #gbApp {
+    container-type: inline-size;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #gbApp .topbar { position: static; }
+  #gbApp .workspace { max-width: none; }
+  #gbApp .workspace { padding: 10px; }
+  #gbApp .workspace > *, #gbApp .card, #gbApp .card-body, #gbApp .layer-list, #gbApp .palette-grid { min-width: 0; }
+  #gbToast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #1f2328; color: #fff; padding: 8px 16px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; display: none; z-index: 300;
+  }
+  .ui-tabs { display: flex; gap: 6px; margin-top: 12px; border-bottom: 1.5px solid var(--border); flex-wrap: wrap; }
+  .ui-tab {
+    border: 1.5px solid var(--border); border-bottom: none; background: var(--gray-bg);
+    color: var(--muted); font-weight: 700; font-size: 12.5px; padding: 8px 14px;
+    border-radius: 7px 7px 0 0; cursor: pointer; font-family: inherit;
+  }
+  .ui-tab.active { background: #fff; color: var(--navy); border-color: var(--navy); }
+  .ui-pane { padding-top: 10px; }
+  .ui-pane[hidden] { display: none !important; }
+  #gbPrintSpec { display: none; }
+  #gbPrintSpec table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+  #gbPrintSpec th, #gbPrintSpec td { border: 1px solid #b8c0cc; padding: 4px 5px; text-align: left; vertical-align: top; }
+  #gbPrintSpec th { background: #eef4ff; }
+  @media print {
+    .ui-tabs, #pane-gui, #gbToast { display: none !important; }
+    #gbPrintSpec { display: block !important; }
+  }
+
+#gbApp :root { --bg: #eef2f6;
+    --panel: #ffffff;
+    --panel-head: #f6f8fa;
+    --border: #d0d7de;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --text: #1f2328;
+    --muted: #656d76;
+    --stage-bg: #dce3ec;
+    --win-bg: #f8fafc;
+    --win-bar: #e2e8f0;
+    --win-border: #94a3b8;
+    --g-bg: #ffffff;
+    --g-text: #0f172a;
+    --g-muted: #64748b;
+    --g-head: #e2e8f0; }
+#gbApp.gb-dark { --bg: #0d1117;
+    --panel: #161b22;
+    --panel-head: #1c2128;
+    --border: #30363d;
+    --accent: #3b82f6;
+    --accent-soft: #1e293b;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --stage-bg: #090c10;
+    --win-bg: #1e242c;
+    --win-bar: #28303b;
+    --win-border: #475569;
+    --g-bg: #262e38;
+    --g-text: #f1f5f9;
+    --g-muted: #94a3b8;
+    --g-head: #334155; }
+#gbApp, #gbApp * { box-sizing: border-box; }
+#gbApp { margin: 0;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg); }
+#gbApp .topbar { position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between; }
+#gbApp .topbar-title { font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px; }
+#gbApp .badge { font-size: 11px;
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 999px; }
+#gbApp .gb-btn-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+#gbApp .gb-btn { border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit; }
+#gbApp .gb-btn:hover { filter: brightness(0.95); }
+#gbApp .gb-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+#gbApp .gb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#gbApp .gb-btn.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+#gbApp .gb-btn.danger { color: #ef4444; border-color: rgba(239,68,68,0.4); }
+#gbApp .workspace { display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) 270px;
+    gap: 10px;
+    padding: 10px;
+    max-width: 1520px;
+    margin: 0 auto;
+    align-items: start; }
+#gbApp .card { background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden; }
+#gbApp .card-head { background: var(--panel-head);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 11px;
+    font-weight: 700;
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center; }
+#gbApp .card-body { padding: 10px; }
+#gbApp .palette-grid { display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px; }
+#gbApp .pal-btn { display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    text-align: left;
+    padding: 6px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text); }
+#gbApp .pal-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+#gbApp .layer-list { max-height: 250px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px; }
+#gbApp .layer-item { display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 11.5px;
+    cursor: pointer;
+    background: var(--panel); }
+#gbApp .layer-item.active { border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700; }
+#gbApp .layer-name { flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap; }
+#gbApp .layer-icon-btn { border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 1px 3px;
+    color: var(--muted); }
+#gbApp .stage-controls { display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-head);
+    font-size: 12px; }
+#gbApp .align-bar { display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    font-size: 11.5px; }
+#gbApp .align-bar .gb-btn { padding: 3px 7px; font-size: 11px; }
+#gbApp .stage-controls input[type="text"], #gbApp .stage-controls input[type="number"], #gbApp .stage-controls select { border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-family: inherit; }
+#gbApp .stage-scroll { padding: 18px;
+    overflow: auto;
+    background: var(--stage-bg);
+    min-height: 520px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start; }
+#gbApp .mock-window { position: relative;
+    background: var(--win-bg);
+    border: 1px solid var(--win-border);
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    flex-shrink: 0;
+    overflow: visible;
+    user-select: none;
+    touch-action: none; }
+#gbApp .mock-titlebar { height: 30px;
+    background: var(--win-bar);
+    border-bottom: 1px solid var(--win-border);
+    border-radius: 7px 7px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--g-text); }
+#gbApp .mock-dots { display: flex; gap: 5px; }
+#gbApp .mock-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--win-border); }
+#gbApp .mock-canvas { position: relative;
+    width: 100%;
+    height: calc(100% - 30px);
+    background-color: var(--win-bg);
+    border-radius: 0 0 7px 7px; }
+#gbApp .mock-canvas.show-grid { background-image:
+      linear-gradient(to right, rgba(148,163,184,0.18) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148,163,184,0.18) 1px, transparent 1px);
+    background-size: 10px 10px; }
+#gbApp .guide-line { position: absolute;
+    pointer-events: none;
+    z-index: 40; }
+#gbApp .guide-v { top: 0; bottom: 0; width: 0;
+    border-left: 1.5px dashed #ef4444; }
+#gbApp .guide-h { left: 0; right: 0; height: 0;
+    border-top: 1.5px dashed #ef4444; }
+#gbApp .lasso-box { position: absolute;
+    border: 1.5px solid var(--accent);
+    background: rgba(37, 99, 235, 0.12);
+    pointer-events: none;
+    z-index: 45; }
+#gbApp .gadget { position: absolute;
+    cursor: move;
+    box-sizing: border-box;
+    touch-action: none; }
+#gbApp .gadget.locked { cursor: not-allowed; }
+#gbApp .gadget.selected { outline: 2px solid var(--accent);
+    outline-offset: 1px; }
+#gbApp .resize-handle { display: none;
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    width: 15px;
+    height: 15px;
+    background: var(--accent);
+    border: 2px solid #fff;
+    border-radius: 3px;
+    cursor: nwse-resize;
+    z-index: 15; }
+#gbApp .del-handle { display: none;
+    position: absolute;
+    right: -10px;
+    top: -10px;
+    width: 22px;
+    height: 22px;
+    background: #ef4444;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 16;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.28); }
+#gbApp .gadget.selected .resize-handle, #gbApp .gadget.selected .del-handle { display: block; }
+#gbApp .g-label { display: flex; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--g-text); padding: 0 4px; white-space: nowrap; overflow: hidden; height: 100%; }
+#gbApp .g-button { width: 100%; height: 100%; background: var(--g-bg); border: 1px solid var(--win-border); border-radius: 5px;
+    display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; color: var(--g-text); }
+#gbApp .g-input { width: 100%; height: 100%; background: var(--g-bg); border: 1px solid var(--win-border); border-radius: 4px;
+    display: flex; align-items: center; padding: 0 8px; font-size: 12px; color: var(--g-muted); overflow: hidden; white-space: nowrap; }
+#gbApp .g-check, #gbApp .g-radio { width: 100%; height: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--g-text); padding: 0 4px; white-space: nowrap; overflow: hidden; }
+#gbApp .g-box-sq { width: 14px; height: 14px; border: 1.5px solid var(--win-border); border-radius: 3px; background: var(--g-bg); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--accent); font-weight: 800; }
+#gbApp .g-box-rd { width: 14px; height: 14px; border: 1.5px solid var(--win-border); border-radius: 50%; background: var(--g-bg); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+#gbApp .g-box-rd::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+#gbApp .g-path { width: 100%; height: 100%; display: flex; gap: 4px; }
+#gbApp .g-path-in { flex: 1; background: var(--g-bg); border: 1px solid var(--win-border); border-radius: 4px; display: flex; align-items: center; padding: 0 8px; font-size: 11.5px; color: var(--g-muted); overflow: hidden; }
+#gbApp .g-path-btn { width: 52px; background: var(--g-head); border: 1px solid var(--win-border); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600; color: var(--g-text); }
+#gbApp .g-list { width: 100%; height: 100%; background: var(--g-bg); border: 1px solid var(--win-border); border-radius: 4px; display: flex; flex-direction: column; overflow: hidden; }
+#gbApp .g-list-head { background: var(--g-head); border-bottom: 1px solid var(--win-border); padding: 4px 8px; font-size: 11.5px; font-weight: 700; color: var(--g-text); white-space: nowrap; overflow: hidden; }
+#gbApp .g-list-row { padding: 4px 8px; font-size: 11.5px; color: var(--g-muted); border-bottom: 1px dashed var(--border); }
+#gbApp .g-tabs { width: 100%; height: 100%; display: flex; align-items: flex-end; border-bottom: 1.5px solid var(--win-border); gap: 3px; padding-left: 4px; overflow: hidden; }
+#gbApp .g-tab-item { padding: 4px 10px; background: var(--g-head); border: 1px solid var(--win-border); border-bottom: none; border-radius: 5px 5px 0 0; font-size: 11.5px; font-weight: 600; color: var(--g-muted); white-space: nowrap; }
+#gbApp .g-tab-item.active { background: var(--g-bg); color: var(--g-text); }
+#gbApp .g-group { width: 100%; height: 100%; border: 1.5px solid var(--win-border); border-radius: 6px; background: rgba(148,163,184,0.06); position: relative; }
+#gbApp .g-group-title { position: absolute; top: -9px; left: 10px; background: var(--win-bg); padding: 0 5px; font-size: 11.5px; font-weight: 700; color: var(--g-text); }
+#gbApp .g-progress { width: 100%; height: 100%; background: var(--g-head); border: 1px solid var(--win-border); border-radius: 999px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--g-text); }
+#gbApp .g-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; background: var(--accent); opacity: 0.45; }
+#gbApp .g-progress span { position: relative; z-index: 1; }
+#gbApp .g-select { width: 100%; height: 100%; background: var(--g-bg); border: 1px solid var(--win-border); border-radius: 4px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 12px; color: var(--g-text); }
+#gbApp .prop-group { margin-bottom: 8px; }
+#gbApp .prop-group label { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+#gbApp .prop-group input[type="text"], #gbApp .prop-group input[type="number"], #gbApp .prop-group textarea { width: 100%; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    border-radius: 5px; padding: 5px 8px; font-size: 12.5px; font-family: inherit; }
+#gbApp .prop-group textarea { min-height: 54px; resize: vertical; }
+#gbApp .xy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#gbApp .prop-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+#gbApp .hint-box { font-size: 11.5px; color: var(--muted); line-height: 1.55; background: var(--panel-head); border: 1px solid var(--border); border-radius: 6px; padding: 9px; }
+#gbApp #gbToast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #1f2328; color: #fff; padding: 8px 16px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; display: none; z-index: 200; }
+@container (max-width: 1060px) {
+#gbApp .workspace { grid-template-columns: minmax(0, 1fr); }
+#gbApp .palette-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#gbApp .topbar { position: static; }
+#gbApp .stage-scroll { min-height: auto; padding: 12px; }
+}
+@container (max-width: 540px) {
+#gbApp .palette-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
@@ -245,7 +578,7 @@
 <div class="page">
   <div class="banner">
     <h1>AI 앱 · 프로그램 개발 요청서 (생태계 맞춤 완전판)</h1>
-    <p>1번에서 생태계(윈도우·안드로이드·애플·웹/NAS)를 고르면 맞춤 질문이 나타납니다. 작성 중 브라우저에 자동 임시 저장됩니다.</p>
+    <p>1번에서 생태계(윈도우·안드로이드·애플·웹/NAS)를 고르면 맞춤 질문이 나타납니다. 작성 중 브라우저에 자동 임시 저장됩니다.<br>4번 화면 항목에서 <strong>🧩 GUI 가젯 조립기</strong>로 화면 기본틀을 직접 배치하면, 요청서·복사본에 <strong>GUI 기본틀 설계도 표</strong>가 함께 들어갑니다.</p>
   </div>
 
   <!-- 1. 기본 정보 & 생태계 선택 -->
@@ -466,6 +799,161 @@
       <div class="row" style="margin-top:6px;">
         <label class="field"><span class="lbl">빈 화면·버튼 문구</span><input type="text" data-key="emptyText" placeholder="예: 데이터 없을 때 &quot;아직 등록된 항목이 없습니다&quot; + [새로 추가] 버튼 표시"></label>
       </div>
+      <div class="ui-tabs" role="tablist">
+        <button type="button" class="ui-tab active" id="uiTabGui" role="tab" onclick="switchUiTab('gui')">🧩 GUI 가젯 조립기</button>
+        <button type="button" class="ui-tab" id="uiTabSketch" role="tab" onclick="switchUiTab('sketch')">✏️ 자유 손그림 스케치</button>
+      </div>
+
+      <div class="ui-pane" id="pane-gui">
+        <div id="gbApp">
+<div class="topbar">
+  <div class="topbar-title">
+    <span>🧩 GUI 가젯 조립기 Pro</span>
+    <span class="badge" id="gbSaveState">자동 저장됨</span>
+  </div>
+  <div class="gb-btn-row">
+    <button class="gb-btn" onclick="gbToggleTheme()" id="gbThemeBtn">🌙 다크</button>
+    <button class="gb-btn" onclick="gbLoadSample()">✨ 예시(런처)</button>
+    <button class="gb-btn" onclick="gbUndo()">↩️ 되돌리기</button>
+    <button class="gb-btn" onclick="gbExportJson()">💾 백업</button>
+    <button class="gb-btn" onclick="document.getElementById('gbImportFile').click()">📥 불러오기</button>
+    <input type="file" id="gbImportFile" accept=".json" style="display:none" onchange="gbImportJson(event)">
+    <button class="gb-btn green" onclick="gbCopySpec()">📋 AI 설계도 복사</button>
+    <button class="gb-btn primary" onclick="gbExportPng()">🖼️ PNG 저장</button>
+    <button class="gb-btn danger" onclick="gbClearAll()">🗑️ 비우기</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- 좌측: 팔레트 + 레이어 -->
+  <div style="display:flex; flex-direction:column; gap:10px;">
+    <div class="card">
+      <div class="card-head"><span>1. 가젯 추가</span></div>
+      <div class="card-body">
+        <div class="palette-grid">
+          <button class="pal-btn" onclick="gbAddGadget('label')">🏷️ 글자</button>
+          <button class="pal-btn" onclick="gbAddGadget('button')">🔲 버튼</button>
+          <button class="pal-btn" onclick="gbAddGadget('input')">📝 입력창</button>
+          <button class="pal-btn" onclick="gbAddGadget('path')">📂 경로줄</button>
+          <button class="pal-btn" onclick="gbAddGadget('checkbox')">☑️ 체크</button>
+          <button class="pal-btn" onclick="gbAddGadget('radio')">🔘 라디오</button>
+          <button class="pal-btn" onclick="gbAddGadget('select')">🔽 선택상자</button>
+          <button class="pal-btn" onclick="gbAddGadget('tabs')">📑 탭 바</button>
+          <button class="pal-btn" onclick="gbAddGadget('list')">📋 목록/표</button>
+          <button class="pal-btn" onclick="gbAddGadget('group')">📦 그룹</button>
+          <button class="pal-btn" onclick="gbAddGadget('progress')">📊 진행바</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>🗂️ 레이어 목록</span><span id="gbLayerCount" style="font-size:11px; color:var(--muted);">0개</span></div>
+      <div class="card-body" style="padding:7px;">
+        <div class="layer-list" id="gbLayerList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 중앙: 가상 창 -->
+  <div class="card">
+    <div class="stage-controls">
+      <label>창 제목 <input type="text" id="gbWinTitle" value="내 프로그램 v1.0" style="width:130px;" oninput="gbUpdateWindowMeta()"></label>
+      <label>비율
+        <select id="gbWinPreset" onchange="gbApplyPreset()">
+          <option value="680x440">PC 기본 (680×440)</option>
+          <option value="840x520">PC 넓게 (840×520)</option>
+          <option value="360x600">모바일 세로 (360×600)</option>
+          <option value="custom">직접 입력</option>
+        </select>
+      </label>
+      <label>W <input type="number" id="gbWinW" value="680" min="260" max="1100" step="10" style="width:60px;" onchange="gbSetCustomSize()"></label>
+      <label>H <input type="number" id="gbWinH" value="440" min="220" max="900" step="10" style="width:60px;" onchange="gbSetCustomSize()"></label>
+      <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+        <input type="checkbox" id="gbSnapGrid" checked onchange="gbToggleGrid()"> 10px 격자
+      </label>
+      <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+        <input type="checkbox" id="gbSmartGuide" checked> 빨간 정렬선
+      </label>
+      <button class="gb-btn" onclick="gbToggleFitZoom()" id="gbFitBtn">🔍 화면 맞춤</button>
+    </div>
+
+    <div class="align-bar">
+      <span style="color:var(--muted); font-weight:700; margin-right:3px;">정렬(2개↑):</span>
+      <button class="gb-btn" onclick="gbAlignSelected('left')" id="alLeft" disabled>⬅️ 왼쪽</button>
+      <button class="gb-btn" onclick="gbAlignSelected('hcenter')" id="alHCenter" disabled>↔️ 가운데</button>
+      <button class="gb-btn" onclick="gbAlignSelected('right')" id="alRight" disabled>➡️ 오른쪽</button>
+      <button class="gb-btn" onclick="gbAlignSelected('top')" id="alTop" disabled>⬆️ 위</button>
+      <button class="gb-btn" onclick="gbAlignSelected('bottom')" id="alBottom" disabled>⬇️ 아래</button>
+      <button class="gb-btn" onclick="gbAlignSelected('sameW')" id="alSameW" disabled>📐 같은너비</button>
+      <button class="gb-btn" onclick="gbAlignSelected('sameH')" id="alSameH" disabled>📏 같은높이</button>
+      <button class="gb-btn" onclick="gbAlignSelected('distH')" id="alDistH" disabled>⬌ 가로간격</button>
+      <button class="gb-btn" onclick="gbAlignSelected('distV')" id="alDistV" disabled>⬍ 세로간격</button>
+    </div>
+
+    <div class="stage-scroll" id="gbStageScroll">
+      <div id="gbZoomWrap" style="position:relative; flex-shrink:0;">
+        <div class="mock-window" id="gbMockWindow" style="width:680px; height:440px; transform-origin:top left;">
+        <div class="mock-titlebar">
+          <span id="gbMockTitleText">내 프로그램 v1.0</span>
+          <div class="mock-dots"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+        </div>
+        <div class="mock-canvas show-grid" id="gbMockCanvas" style="touch-action:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 우측: 속성 -->
+  <div class="card">
+    <div class="card-head"><span>2. 가젯 속성 · 동작 메모</span></div>
+    <div class="card-body">
+      <div id="gbNoSelectBox" class="hint-box">
+        • 가젯을 클릭해 <strong>이름·위치·동작 메모</strong>를 편집하세요.<br>
+        • <strong>Shift+클릭</strong> 또는 빈 공간 드래그로 <strong>여러 개 동시 선택</strong>이 됩니다.<br>
+        • 끌 때 다른 가젯과 줄이 맞으면 <strong>빨간 정렬선</strong>이 뜹니다.<br>
+        • <strong>Delete</strong> 삭제, <strong>방향키</strong> 이동, <strong>Ctrl+Z</strong> 되돌리기.
+      </div>
+      <div id="gbMultiSelectBox" class="hint-box" style="display:none;">
+        <strong id="gbMultiCountText">0개 선택됨</strong><br>
+        위 정렬 바에서 왼쪽·가운데·같은너비·등간격 맞춤을 누르거나 함께 드래그해 옮길 수 있어요.
+        <div style="margin-top:8px;">
+          <button class="gb-btn danger" style="width:100%;" onclick="gbDeleteSelected()">🗑️ 선택 항목 모두 삭제</button>
+        </div>
+      </div>
+      <div id="gbPropForm" style="display:none;">
+        <div class="prop-group">
+          <label>종류</label>
+          <input type="text" id="gbPType" disabled style="opacity:0.7;">
+        </div>
+        <div class="prop-group">
+          <label id="gbPTextLabel">표시 문구 / 이름</label>
+          <input type="text" id="gbPText" oninput="gbApplyProp()">
+        </div>
+        <div class="prop-group">
+          <label>동작 메모 (AI 설계도용)</label>
+          <textarea id="gbPNote" placeholder="예: 클릭 시 파일 선택창 열고 config.ini에 저장" oninput="gbApplyProp()"></textarea>
+        </div>
+        <div class="xy-grid">
+          <div class="prop-group"><label>X</label><input type="number" id="gbPX" step="10" oninput="gbApplyProp()"></div>
+          <div class="prop-group"><label>Y</label><input type="number" id="gbPY" step="10" oninput="gbApplyProp()"></div>
+          <div class="prop-group"><label>W (너비)</label><input type="number" id="gbPW" min="30" step="10" oninput="gbApplyProp()"></div>
+          <div class="prop-group"><label>H (높이)</label><input type="number" id="gbPH" min="20" step="10" oninput="gbApplyProp()"></div>
+        </div>
+        <div class="prop-actions">
+          <button class="gb-btn" onclick="gbMoveLayer(-1)">⬇️ 뒤로</button>
+          <button class="gb-btn" onclick="gbMoveLayer(1)">⬆️ 앞으로</button>
+          <button class="gb-btn" onclick="gbDuplicate()">📄 복제</button>
+          <button class="gb-btn danger" onclick="gbDeleteSelected()">🗑️ 삭제</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+        </div>
+        <div id="gbToast"></div>
+      </div>
+
+      <div class="ui-pane" id="pane-sketch" hidden>
       <div class="sketch-wrap" style="margin-top:10px;">
         <div class="sketch-tools">
           <span style="font-weight:600; color:#24292f;">화면 배치 스케치 (마우스/터치 그림판)</span>
@@ -473,6 +961,9 @@
         </div>
         <canvas id="sketchCanvas" width="800" height="170"></canvas>
       </div>
+      </div>
+
+      <div id="gbPrintSpec"></div>
     </div>
   </div>
 
@@ -587,6 +1078,46 @@
 
 <script>
 const STORAGE_KEY = "ai_app_req_form_v3";
+const GUI_TYPE_LABELS = { label: "글자(라벨)", button: "버튼", input: "입력창", path: "경로선택줄",
+  checkbox: "체크박스", radio: "라디오버튼", select: "드롭다운", tabs: "탭 바", list: "목록/표",
+  group: "그룹박스", progress: "진행바" };
+
+function mdCell(s) {
+  const t = String(s == null ? "" : s).replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+  return t || "-";
+}
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function collectGuiState() {
+  if (typeof gbGetState !== "function") return null;
+  try { return gbGetState(); } catch (e) { return null; }
+}
+function switchUiTab(which) {
+  const gui = which === "gui";
+  const paneGui = document.getElementById("pane-gui");
+  const paneSketch = document.getElementById("pane-sketch");
+  if (!paneGui || !paneSketch) return;
+  paneGui.hidden = !gui;
+  paneSketch.hidden = gui;
+  document.getElementById("uiTabGui").classList.toggle("active", gui);
+  document.getElementById("uiTabSketch").classList.toggle("active", !gui);
+  if (gui && typeof gbRenderWindowSize === "function") requestAnimationFrame(() => gbRenderWindowSize());
+}
+function renderGuiPrintSpec() {
+  const box = document.getElementById("gbPrintSpec");
+  if (!box) return;
+  const gs = collectGuiState();
+  if (!gs || !gs.gadgets || !gs.gadgets.length) { box.innerHTML = ""; return; }
+  const rows = gs.gadgets.map((g, i) =>
+    `<tr><td>${i + 1}</td><td>${escHtml(GUI_TYPE_LABELS[g.type] || g.type)}${g.hidden ? " (숨김)" : ""}</td>` +
+    `<td>${escHtml(g.text)}</td><td>(${g.x}, ${g.y})</td><td>${g.w} × ${g.h}</td><td>${escHtml(g.note || "-")}</td></tr>`
+  ).join("");
+  box.innerHTML =
+    `<div style="margin-top:10px; font-weight:700; color:#1f3861; font-size:12.5px;">GUI 기본틀 설계도 — ${escHtml(gs.winTitle)} (${gs.winW}×${gs.winH}px, ${gs.dark ? "다크" : "라이트"} 테마)</div>` +
+    `<table><thead><tr><th>번호</th><th>종류</th><th>문구</th><th>위치(X, Y)</th><th>크기(W×H)</th><th>동작 메모</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+window.addEventListener("beforeprint", renderGuiPrintSpec);
 const canvas = document.getElementById("sketchCanvas");
 const ctx = canvas.getContext("2d");
 let drawing = false;
@@ -658,7 +1189,7 @@ function collectData() {
     if (!checks[g]) checks[g] = [];
     if (el.checked) checks[g].push(el.value);
   });
-  return { version: 3, savedAt: new Date().toISOString(), fields, checks, sketch: canvas.toDataURL("image/png") };
+  return { version: 4, savedAt: new Date().toISOString(), fields, checks, sketch: canvas.toDataURL("image/png"), guiState: collectGuiState() };
 }
 
 function applyData(data) {
@@ -673,6 +1204,8 @@ function applyData(data) {
     });
   }
   syncEcosystems();
+  if (data.guiState && typeof gbSetState === "function") { try { gbSetState(data.guiState); } catch (e) {} }
+  if (typeof renderGuiPrintSpec === "function") renderGuiPrintSpec();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (data.sketch && data.sketch.startsWith("data:image")) {
     const img = new Image();
@@ -689,6 +1222,7 @@ function saveState(notify = false) {
     const mm = String(now.getMinutes()).padStart(2, "0");
     const ss = String(now.getSeconds()).padStart(2, "0");
     document.getElementById("saveStatus").textContent = `임시 저장됨 (${hh}:${mm}:${ss})`;
+    if (typeof renderGuiPrintSpec === "function") renderGuiPrintSpec();
     if (notify) showToast("임시 저장되었습니다.");
   } catch {
     document.getElementById("saveStatus").textContent = "저장 실패 (브라우저 제한)";
@@ -786,6 +1320,22 @@ function buildMarkdown() {
   (c.uiOpt || []).forEach(x => lines.push(`- ${x}`));
   if (f.uiMemo) lines.push(`- **화면 배치 메모**: ${f.uiMemo}`);
   if (f.emptyText) lines.push(`- **빈 화면·버튼 문구**: ${f.emptyText}`);
+
+  const gs = collectGuiState();
+  if (gs && gs.gadgets && gs.gadgets.length) {
+    lines.push(``);
+    lines.push(`### GUI 기본틀 설계도`);
+    lines.push(`- **전체 창 크기**: 가로 ${gs.winW}px × 세로 ${gs.winH}px (상단 제목줄 30px 포함) · 테마: ${gs.dark ? "다크" : "라이트"}`);
+    lines.push(`- **창 제목**: ${mdCell(gs.winTitle)}`);
+    lines.push(`- **배치된 가젯 (총 ${gs.gadgets.length}개)**`);
+    lines.push(`| 번호 | 종류 | 문구 | 위치 (X, Y) | 크기 (W × H) | 동작 메모 |`);
+    lines.push(`| --- | --- | --- | --- | --- | --- |`);
+    gs.gadgets.forEach((g, i) => {
+      lines.push(`| ${i + 1} | ${mdCell(GUI_TYPE_LABELS[g.type] || g.type)}${g.hidden ? " (숨김)" : ""} | ${mdCell(g.text)} | (${g.x}, ${g.y}) | ${g.w} × ${g.h} | ${mdCell(g.note || "-")} |`);
+    });
+    lines.push(``);
+    lines.push(`> 위 좌표·크기는 창 전체 크기 대비 비율로 참고해 실제 GUI 레이아웃을 구성하고, '동작 메모'를 실제 기능으로 구현해 주세요.`);
+  }
   lines.push(``);
 
   lines.push(`## 5. 꼭 들어가야 할 핵심 기능 (1차 버전)`);
@@ -868,6 +1418,7 @@ function downloadBlob(blob, filename) {
 function clearAll() {
   if (!confirm("작성 중인 내용을 모두 지우고 기본 상태로 되돌릴까요?")) return;
   localStorage.removeItem(STORAGE_KEY);
+  try { localStorage.removeItem("pickle_gui_gadget_builder_v2"); } catch (e) {}
   location.reload();
 }
 
@@ -951,6 +1502,819 @@ window.addEventListener("DOMContentLoaded", () => {
     syncEcosystems();
   }
 });
+
+
+const GB_LEGACY_KEY = "pickle_gui_gadget_builder_v2";
+const GB_TYPE_LABELS = {
+  label: "글자(라벨)", button: "버튼", input: "입력창", path: "경로선택줄",
+  checkbox: "체크박스", radio: "라디오버튼", select: "드롭다운", tabs: "탭 바",
+  list: "목록/표", group: "그룹박스", progress: "진행바"
+};
+const GB_DEFAULTS = {
+  label:    { w: 110, h: 26, text: "항목 이름:" },
+  button:   { w: 100, h: 34, text: "실행" },
+  input:    { w: 220, h: 30, text: "내용을 입력하세요" },
+  path:     { w: 340, h: 30, text: "C:\\경로\\파일.exe" },
+  checkbox: { w: 160, h: 26, text: "옵션 켜기" },
+  radio:    { w: 150, h: 26, text: "선택지 A" },
+  select:   { w: 170, h: 30, text: "항목 선택" },
+  tabs:     { w: 420, h: 32, text: "메인, 설정, 정보" },
+  list:     { w: 420, h: 160, text: "이름, 상태, 경로" },
+  group:    { w: 300, h: 150, text: "기본 설정" },
+  progress: { w: 260, h: 24, text: "진행률 58%" }
+};
+
+let gbState = { winTitle: "내 프로그램 v1.0", winW: 680, winH: 440, dark: false, gadgets: [] };
+let gbUndoStack = [];
+let gbSelectedIds = [];
+let gbDragState = null;
+let gbLassoState = null;
+let gbFitZoom = true;
+let gbZoom = 1;
+
+function gbShowToast(msg) {
+  const t = document.getElementById("gbToast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(gbShowToast._tm);
+  gbShowToast._tm = setTimeout(() => { t.style.display = "none"; }, 2200);
+}
+
+function gbSnap(v) {
+  return document.getElementById("gbSnapGrid").checked ? Math.round(v / 10) * 10 : Math.round(v);
+}
+
+function gbPushUndo() {
+  gbUndoStack.push(JSON.stringify(gbState));
+  if (gbUndoStack.length > 35) gbUndoStack.shift();
+}
+
+function gbUndo() {
+  if (!gbUndoStack.length) { gbShowToast("되돌릴 작업이 없습니다."); return; }
+  gbState = JSON.parse(gbUndoStack.pop());
+  gbSelectedIds = [];
+  gbApplyTheme();
+  gbSyncWindowInputs();
+  gbRenderAll();
+  gbSaveLocal();
+  gbShowToast("직전 상태로 되돌렸습니다.");
+}
+
+function gbGetState() {
+  return {
+    winTitle: gbState.winTitle || "내 프로그램",
+    winW: Number(gbState.winW) || 680,
+    winH: Number(gbState.winH) || 440,
+    dark: !!gbState.dark,
+    gadgets: (gbState.gadgets || []).map(g => ({
+      id: String(g.id || ""), type: g.type, x: Math.round(Number(g.x) || 0), y: Math.round(Number(g.y) || 0),
+      w: Math.round(Number(g.w) || 0), h: Math.round(Number(g.h) || 0),
+      text: g.text == null ? "" : String(g.text), note: g.note == null ? "" : String(g.note),
+      hidden: !!g.hidden, locked: !!g.locked
+    }))
+  };
+}
+
+function gbResetState() {
+  gbState = { winTitle: "내 프로그램 v1.0", winW: 680, winH: 440, dark: false, gadgets: [] };
+  gbSelectedIds = []; gbUndoStack = [];
+  gbApplyTheme(); gbSyncWindowInputs(); gbRenderAll();
+}
+
+function gbSetState(src) {
+  if (!src || !Array.isArray(src.gadgets)) return false;
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  gbState = {
+    winTitle: typeof src.winTitle === "string" && src.winTitle ? src.winTitle : "내 프로그램 v1.0",
+    winW: Math.min(1100, Math.max(260, num(src.winW, 680))),
+    winH: Math.min(900, Math.max(220, num(src.winH, 440))),
+    dark: !!src.dark,
+    gadgets: src.gadgets.map((g, i) => ({
+      id: String(g && g.id ? g.id : ("g_" + Date.now() + "_" + i)),
+      type: gbState_typeOk(g && g.type) ? g.type : "label",
+      x: Math.max(0, Math.round(num(g && g.x, 0))),
+      y: Math.max(0, Math.round(num(g && g.y, 0))),
+      w: Math.max(20, Math.round(num(g && g.w, 100))),
+      h: Math.max(16, Math.round(num(g && g.h, 26))),
+      text: g && g.text != null ? String(g.text) : "",
+      note: g && g.note != null ? String(g.note) : "",
+      hidden: !!(g && g.hidden),
+      locked: !!(g && g.locked)
+    }))
+  };
+  gbSelectedIds = []; gbUndoStack = [];
+  gbApplyTheme(); gbSyncWindowInputs(); gbRenderAll();
+  return true;
+}
+
+function gbState_typeOk(t) { return !!(t && GB_TYPE_LABELS[t]); }
+
+function gbSaveLocal() {
+  try {
+    if (typeof saveState === "function") saveState(false);
+    const badge = document.getElementById("gbSaveState");
+    if (badge) badge.textContent = "자동 저장됨";
+  } catch (e) {}
+}
+
+function gbToggleTheme() {
+  gbState.dark = !gbState.dark;
+  gbApplyTheme();
+  gbSaveLocal();
+}
+
+function gbApplyTheme() {
+  const root = document.getElementById("gbApp");
+  if (root) root.classList.toggle("gb-dark", !!gbState.dark);
+  const btn = document.getElementById("gbThemeBtn");
+  if (btn) btn.textContent = gbState.dark ? "☀️ 라이트" : "🌙 다크";
+}
+
+function gbUpdateWindowMeta() {
+  gbState.winTitle = document.getElementById("gbWinTitle").value || "내 프로그램";
+  document.getElementById("gbMockTitleText").textContent = gbState.winTitle;
+  gbSaveLocal();
+}
+
+function gbApplyPreset() {
+  const val = document.getElementById("gbWinPreset").value;
+  if (val === "custom") return;
+  const [w, h] = val.split("x").map(Number);
+  gbPushUndo();
+  gbState.winW = w; gbState.winH = h;
+  gbSyncWindowInputs();
+  gbSaveLocal();
+}
+
+function gbSetCustomSize() {
+  gbPushUndo();
+  gbState.winW = Math.max(260, Math.min(1100, Number(document.getElementById("gbWinW").value) || 680));
+  gbState.winH = Math.max(220, Math.min(900, Number(document.getElementById("gbWinH").value) || 440));
+  document.getElementById("gbWinPreset").value = "custom";
+  gbRenderWindowSize();
+  gbSaveLocal();
+}
+
+function gbToggleGrid() {
+  document.getElementById("gbMockCanvas").classList.toggle("show-grid", document.getElementById("gbSnapGrid").checked);
+}
+
+function gbSyncWindowInputs() {
+  document.getElementById("gbWinTitle").value = gbState.winTitle;
+  document.getElementById("gbMockTitleText").textContent = gbState.winTitle;
+  document.getElementById("gbWinW").value = gbState.winW;
+  document.getElementById("gbWinH").value = gbState.winH;
+  const key = gbState.winW + "x" + gbState.winH;
+  document.getElementById("gbWinPreset").value = ["680x440","840x520","360x600"].includes(key) ? key : "custom";
+  gbRenderWindowSize();
+}
+
+function gbToggleFitZoom() {
+  gbFitZoom = !gbFitZoom;
+  gbRenderWindowSize();
+}
+
+function gbRenderWindowSize() {
+  const mw = document.getElementById("gbMockWindow");
+  const zw = document.getElementById("gbZoomWrap");
+  const sc = document.getElementById("gbStageScroll");
+  mw.style.width = gbState.winW + "px";
+  mw.style.height = gbState.winH + "px";
+  let availW = sc ? sc.clientWidth : 0;
+  if (!availW && gbMockWindow.parentElement) availW = gbMockWindow.parentElement.clientWidth;
+  if (!availW) availW = window.innerWidth;
+  availW = Math.max(240, availW - 36);
+  gbZoom = gbFitZoom ? Math.min(1, availW / gbState.winW) : 1;
+  mw.style.transform = `scale(${gbZoom})`;
+  if (zw) {
+    zw.style.width = Math.round(gbState.winW * gbZoom) + "px";
+    zw.style.height = Math.round(gbState.winH * gbZoom) + "px";
+  }
+  const btn = document.getElementById("gbFitBtn");
+  if (btn) btn.textContent = gbFitZoom ? (gbZoom < 0.99 ? `🔍 화면 맞춤 (${Math.round(gbZoom*100)}%)` : "🔍 화면 맞춤") : "🔎 100% 원본";
+}
+window.addEventListener("resize", gbRenderWindowSize);
+
+function gbAddGadget(type) {
+  gbPushUndo();
+  const def = GB_DEFAULTS[type];
+  const off = (gbState.gadgets.length % 6) * 20;
+  const g = {
+    id: "g_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+    type, x: gbSnap(30 + off), y: gbSnap(20 + off),
+    w: def.w, h: def.h, text: def.text, note: "", hidden: false, locked: false
+  };
+  if (type === "group") gbState.gadgets.unshift(g);
+  else gbState.gadgets.push(g);
+  gbSelectedIds = [g.id];
+  gbRenderAll();
+  gbSaveLocal();
+}
+
+function gbEsc(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+}
+
+function gbBuildInner(g) {
+  switch (g.type) {
+    case "label": return `<div class="g-label">${gbEsc(g.text)}</div>`;
+    case "button": return `<div class="g-button">${gbEsc(g.text)}</div>`;
+    case "input": return `<div class="g-input">${gbEsc(g.text)}</div>`;
+    case "checkbox": return `<div class="g-check"><span class="g-box-sq">✓</span><span>${gbEsc(g.text)}</span></div>`;
+    case "radio": return `<div class="g-radio"><span class="g-box-rd"></span><span>${gbEsc(g.text)}</span></div>`;
+    case "path": return `<div class="g-path"><div class="g-path-in">${gbEsc(g.text)}</div><div class="g-path-btn">찾기</div></div>`;
+    case "select": return `<div class="g-select"><span>${gbEsc(g.text)}</span><span>▾</span></div>`;
+    case "tabs": {
+      const parts = g.text.split(",").map(s => s.trim()).filter(Boolean);
+      const list = parts.length ? parts : ["탭 1"];
+      return `<div class="g-tabs">${list.map((t, i) => `<div class="g-tab-item ${i===0?'active':''}">${gbEsc(t)}</div>`).join("")}</div>`;
+    }
+    case "list": {
+      const cols = g.text.split(",").map(s => s.trim()).filter(Boolean);
+      const head = (cols.length ? cols : ["항목"]).join("  |  ");
+      return `<div class="g-list"><div class="g-list-head">${gbEsc(head)}</div><div class="g-list-row">예시 행 1 ...</div><div class="g-list-row">예시 행 2 ...</div></div>`;
+    }
+    case "group": return `<div class="g-group"><div class="g-group-title">${gbEsc(g.text)}</div></div>`;
+    case "progress": return `<div class="g-progress"><div class="g-progress-fill"></div><span>${gbEsc(g.text)}</span></div>`;
+    default: return gbEsc(g.text);
+  }
+}
+
+function gbClearGuides() {
+  document.querySelectorAll("#gbMockCanvas .guide-line").forEach(el => el.remove());
+}
+
+function gbShowGuide(orientation, pos) {
+  const canvas = document.getElementById("gbMockCanvas");
+  const d = document.createElement("div");
+  d.className = "guide-line " + (orientation === "v" ? "guide-v" : "guide-h");
+  if (orientation === "v") d.style.left = pos + "px";
+  else d.style.top = pos + "px";
+  canvas.appendChild(d);
+}
+
+function gbRenderAll() {
+  const canvas = document.getElementById("gbMockCanvas");
+  canvas.innerHTML = "";
+  gbState.gadgets.forEach(g => {
+    if (g.hidden) return;
+    const isSel = gbSelectedIds.includes(g.id);
+    const el = document.createElement("div");
+    el.className = "gadget" + (isSel ? " selected" : "") + (g.locked ? " locked" : "");
+    el.dataset.id = g.id;
+    el.style.left = g.x + "px";
+    el.style.top = g.y + "px";
+    el.style.width = g.w + "px";
+    el.style.height = g.h + "px";
+    el.innerHTML = gbBuildInner(g) + `<div class="del-handle" title="삭제">×</div><div class="resize-handle"></div>`;
+    el.querySelector(".del-handle").addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); e.preventDefault();
+      gbSelectedIds = [g.id];
+      gbDeleteSelected();
+    });
+    el.addEventListener("pointerdown", (e) => gbOnGadgetDown(e, g.id));
+    canvas.appendChild(el);
+  });
+  gbRenderLayers();
+  gbRenderPropPanel();
+  gbUpdateAlignButtons();
+}
+
+function gbRenderLayers() {
+  const box = document.getElementById("gbLayerList");
+  document.getElementById("gbLayerCount").textContent = gbState.gadgets.length + "개";
+  box.innerHTML = "";
+  [...gbState.gadgets].reverse().forEach(g => {
+    const row = document.createElement("div");
+    row.className = "layer-item" + (gbSelectedIds.includes(g.id) ? " active" : "");
+    row.innerHTML = `
+      <span class="layer-name" title="${gbEsc(g.text)}">${gbEsc(GB_TYPE_LABELS[g.type] || g.type)}: ${gbEsc(g.text)}</span>
+      <button class="layer-icon-btn" title="숨김/보이기">${g.hidden ? "🚫" : "👁️"}</button>
+      <button class="layer-icon-btn" title="잠금/해제">${g.locked ? "🔒" : "🔓"}</button>
+    `;
+    const btns = row.querySelectorAll(".layer-icon-btn");
+    btns[0].onclick = (e) => { e.stopPropagation(); g.hidden = !g.hidden; gbRenderAll(); gbSaveLocal(); };
+    btns[1].onclick = (e) => { e.stopPropagation(); g.locked = !g.locked; gbRenderAll(); gbSaveLocal(); };
+    row.onclick = (e) => {
+      if (e.shiftKey) {
+        if (gbSelectedIds.includes(g.id)) gbSelectedIds = gbSelectedIds.filter(x => x !== g.id);
+        else gbSelectedIds.push(g.id);
+      } else {
+        gbSelectedIds = [g.id];
+      }
+      gbRenderAll();
+    };
+    box.appendChild(row);
+  });
+}
+
+function gbUpdateAlignButtons() {
+  const dis = gbSelectedIds.length < 2;
+  ["alLeft","alHCenter","alRight","alTop","alBottom","alSameW","alSameH","alDistH","alDistV"].forEach(id => {
+    document.getElementById(id).disabled = dis;
+  });
+}
+
+function gbRenderPropPanel() {
+  const noBox = document.getElementById("gbNoSelectBox");
+  const multiBox = document.getElementById("gbMultiSelectBox");
+  const form = document.getElementById("gbPropForm");
+  if (gbSelectedIds.length === 0) {
+    noBox.style.display = "block"; multiBox.style.display = "none"; form.style.display = "none";
+    return;
+  }
+  if (gbSelectedIds.length > 1) {
+    noBox.style.display = "none"; multiBox.style.display = "block"; form.style.display = "none";
+    document.getElementById("gbMultiCountText").textContent = gbSelectedIds.length + "개 가젯 선택됨";
+    return;
+  }
+  const g = gbState.gadgets.find(x => x.id === gbSelectedIds[0]);
+  if (!g) return;
+  noBox.style.display = "none"; multiBox.style.display = "none"; form.style.display = "block";
+  document.getElementById("gbPType").value = GB_TYPE_LABELS[g.type] || g.type;
+  document.getElementById("gbPTextLabel").textContent =
+    g.type === "tabs" ? "탭 목록 (쉼표로 구분)" :
+    g.type === "list" ? "열 제목 (쉼표로 구분)" : "표시 문구 / 이름";
+  document.getElementById("gbPText").value = g.text;
+  document.getElementById("gbPNote").value = g.note || "";
+  document.getElementById("gbPX").value = g.x;
+  document.getElementById("gbPY").value = g.y;
+  document.getElementById("gbPW").value = g.w;
+  document.getElementById("gbPH").value = g.h;
+}
+
+function gbApplyProp() {
+  if (gbSelectedIds.length !== 1) return;
+  const g = gbState.gadgets.find(x => x.id === gbSelectedIds[0]);
+  if (!g) return;
+  g.text = document.getElementById("gbPText").value;
+  g.note = document.getElementById("gbPNote").value;
+  g.x = Math.max(0, Number(document.getElementById("gbPX").value) || 0);
+  g.y = Math.max(0, Number(document.getElementById("gbPY").value) || 0);
+  g.w = Math.max(30, Number(document.getElementById("gbPW").value) || 30);
+  g.h = Math.max(20, Number(document.getElementById("gbPH").value) || 20);
+  const el = document.querySelector(`.gadget[data-id="${g.id}"]`);
+  if (el) {
+    el.style.left = g.x + "px"; el.style.top = g.y + "px";
+    el.style.width = g.w + "px"; el.style.height = g.h + "px";
+    el.innerHTML = gbBuildInner(g) + `<div class="del-handle" title="삭제">×</div><div class="resize-handle"></div>`;
+    el.querySelector(".del-handle").addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); e.preventDefault(); gbDeleteSelected();
+    });
+  }
+  gbRenderLayers();
+  gbSaveLocal();
+}
+
+function gbUpdateSelection() {
+  document.querySelectorAll("#gbMockCanvas .gadget").forEach(el => {
+    el.classList.toggle("selected", gbSelectedIds.includes(el.dataset.id));
+  });
+  gbRenderLayers();
+  gbRenderPropPanel();
+  gbUpdateAlignButtons();
+}
+
+function gbOnGadgetDown(e, id) {
+  e.stopPropagation();
+  const g = gbState.gadgets.find(x => x.id === id);
+  if (!g) return;
+  const isResize = e.target.classList.contains("resize-handle");
+  if (e.shiftKey) {
+    if (gbSelectedIds.includes(id)) gbSelectedIds = gbSelectedIds.filter(x => x !== id);
+    else gbSelectedIds.push(id);
+    gbUpdateSelection();
+    return;
+  }
+  if (!gbSelectedIds.includes(id)) gbSelectedIds = [id];
+  if (g.locked) { gbUpdateSelection(); return; }
+
+  gbPushUndo();
+  const origMap = {};
+  gbSelectedIds.forEach(sid => {
+    const item = gbState.gadgets.find(x => x.id === sid);
+    if (item && !item.locked) origMap[sid] = { x: item.x, y: item.y, w: item.w, h: item.h };
+  });
+  gbDragState = {
+    mainId: id,
+    mode: isResize ? "resize" : "move",
+    startX: e.clientX,
+    startY: e.clientY,
+    origMap
+  };
+  gbUpdateSelection();
+}
+
+document.getElementById("gbMockCanvas").addEventListener("pointerdown", (e) => {
+  if (e.target.id !== "gbMockCanvas") return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) / gbZoom;
+  const sy = (e.clientY - rect.top) / gbZoom;
+  if (!e.shiftKey) gbSelectedIds = [];
+  const box = document.createElement("div");
+  box.className = "lasso-box";
+  e.currentTarget.appendChild(box);
+  gbLassoState = { sx, sy, rect, box };
+  gbUpdateSelection();
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (gbLassoState) {
+    const cx = Math.max(0, Math.min(gbState.winW, (e.clientX - gbLassoState.rect.left) / gbZoom));
+    const cy = Math.max(0, Math.min(gbState.winH - 30, (e.clientY - gbLassoState.rect.top) / gbZoom));
+    const x = Math.min(gbLassoState.sx, cx), y = Math.min(gbLassoState.sy, cy);
+    const w = Math.abs(cx - gbLassoState.sx), h = Math.abs(cy - gbLassoState.sy);
+    gbLassoState.box.style.left = x + "px"; gbLassoState.box.style.top = y + "px";
+    gbLassoState.box.style.width = w + "px"; gbLassoState.box.style.height = h + "px";
+    return;
+  }
+  if (!gbDragState) return;
+  const dx = (e.clientX - gbDragState.startX) / gbZoom;
+  const dy = (e.clientY - gbDragState.startY) / gbZoom;
+  gbClearGuides();
+
+  if (gbDragState.mode === "resize") {
+    const g = gbState.gadgets.find(x => x.id === gbDragState.mainId);
+    const orig = gbDragState.origMap[gbDragState.mainId];
+    if (!g || !orig) return;
+    g.w = Math.max(30, Math.min(gbState.winW - g.x, gbSnap(orig.w + dx)));
+    g.h = Math.max(20, Math.min(gbState.winH - 30 - g.y, gbSnap(orig.h + dy)));
+    const el = document.querySelector(`.gadget[data-id="${g.id}"]`);
+    if (el) { el.style.width = g.w + "px"; el.style.height = g.h + "px"; }
+    gbRenderPropPanel();
+    return;
+  }
+
+  // 이동 + 스마트 정렬선 (단일 이동 시)
+  const mainG = gbState.gadgets.find(x => x.id === gbDragState.mainId);
+  const mainOrig = gbDragState.origMap[gbDragState.mainId];
+  if (!mainG || !mainOrig) return;
+
+  let nx = gbSnap(mainOrig.x + dx);
+  let ny = gbSnap(mainOrig.y + dy);
+
+  if (gbSelectedIds.length === 1 && document.getElementById("gbSmartGuide").checked) {
+    const tol = 5;
+    const others = gbState.gadgets.filter(o => o.id !== mainG.id && !o.hidden);
+    let snappedX = null, snappedY = null;
+    for (const o of others) {
+      const xPairs = [
+        [nx, o.x, o.x],
+        [nx + mainG.w, o.x + o.w, o.x + o.w - mainG.w],
+        [nx + mainG.w/2, o.x + o.w/2, o.x + o.w/2 - mainG.w/2]
+      ];
+      for (const [cur, target, setVal] of xPairs) {
+        if (Math.abs(cur - target) <= tol && snappedX === null) {
+          snappedX = Math.round(setVal);
+          gbShowGuide("v", target);
+        }
+      }
+      const yPairs = [
+        [ny, o.y, o.y],
+        [ny + mainG.h, o.y + o.h, o.y + o.h - mainG.h],
+        [ny + mainG.h/2, o.y + o.h/2, o.y + o.h/2 - mainG.h/2]
+      ];
+      for (const [cur, target, setVal] of yPairs) {
+        if (Math.abs(cur - target) <= tol && snappedY === null) {
+          snappedY = Math.round(setVal);
+          gbShowGuide("h", target);
+        }
+      }
+    }
+    if (snappedX !== null) nx = snappedX;
+    if (snappedY !== null) ny = snappedY;
+  }
+
+  const moveDx = nx - mainOrig.x;
+  const moveDy = ny - mainOrig.y;
+  Object.keys(gbDragState.origMap).forEach(id => {
+    const item = gbState.gadgets.find(x => x.id === id);
+    const o = gbDragState.origMap[id];
+    if (!item) return;
+    item.x = Math.max(0, Math.min(gbState.winW - 20, o.x + moveDx));
+    item.y = Math.max(0, Math.min(gbState.winH - 50, o.y + moveDy));
+    const el = document.querySelector(`.gadget[data-id="${item.id}"]`);
+    if (el) { el.style.left = item.x + "px"; el.style.top = item.y + "px"; }
+  });
+  gbRenderPropPanel();
+});
+
+window.addEventListener("pointerup", () => {
+  if (gbLassoState) {
+    const b = gbLassoState.box.getBoundingClientRect();
+    const cRect = gbLassoState.rect;
+    const lx = (b.left - cRect.left) / gbZoom, ly = (b.top - cRect.top) / gbZoom;
+    const lw = b.width / gbZoom, lh = b.height / gbZoom;
+    gbLassoState.box.remove();
+    gbLassoState = null;
+    if (lw > 6 || lh > 6) {
+      gbState.gadgets.forEach(g => {
+        if (g.hidden) return;
+        const hit = !(g.x + g.w < lx || g.x > lx + lw || g.y + g.h < ly || g.y > ly + lh);
+        if (hit && !gbSelectedIds.includes(g.id)) gbSelectedIds.push(g.id);
+      });
+    }
+    gbRenderAll();
+    return;
+  }
+  if (gbDragState) {
+    gbClearGuides();
+    gbDragState = null;
+    gbSaveLocal();
+  }
+});
+
+window.addEventListener("pointercancel", () => {
+  if (gbDragState) { gbClearGuides(); gbDragState = null; gbSaveLocal(); }
+  if (gbLassoState) { gbLassoState.box.remove(); gbLassoState = null; }
+});
+
+document.getElementById("gbMockCanvas").addEventListener("touchmove", (e) => {
+  if (gbDragState || gbLassoState) e.preventDefault();
+}, { passive: false });
+
+function gbAlignSelected(mode) {
+  const items = gbState.gadgets.filter(g => gbSelectedIds.includes(g.id) && !g.locked);
+  if (items.length < 2) return;
+  gbPushUndo();
+  const minX = Math.min(...items.map(g => g.x));
+  const maxR = Math.max(...items.map(g => g.x + g.w));
+  const minY = Math.min(...items.map(g => g.y));
+  const maxB = Math.max(...items.map(g => g.y + g.h));
+  const ref = items[0];
+
+  if (mode === "left") items.forEach(g => g.x = minX);
+  else if (mode === "right") items.forEach(g => g.x = maxR - g.w);
+  else if (mode === "hcenter") { const mid = (minX + maxR)/2; items.forEach(g => g.x = Math.round(mid - g.w/2)); }
+  else if (mode === "top") items.forEach(g => g.y = minY);
+  else if (mode === "bottom") items.forEach(g => g.y = maxB - g.h);
+  else if (mode === "sameW") items.forEach(g => g.w = ref.w);
+  else if (mode === "sameH") items.forEach(g => g.h = ref.h);
+  else if (mode === "distH" && items.length >= 3) {
+    const s = [...items].sort((a,b) => a.x - b.x);
+    const totalW = s.reduce((acc, g) => acc + g.w, 0);
+    const span = (s[s.length-1].x + s[s.length-1].w) - s[0].x;
+    const gap = (span - totalW) / (s.length - 1);
+    let cur = s[0].x;
+    s.forEach(g => { g.x = Math.round(cur); cur += g.w + gap; });
+  } else if (mode === "distV" && items.length >= 3) {
+    const s = [...items].sort((a,b) => a.y - b.y);
+    const totalH = s.reduce((acc, g) => acc + g.h, 0);
+    const span = (s[s.length-1].y + s[s.length-1].h) - s[0].y;
+    const gap = (span - totalH) / (s.length - 1);
+    let cur = s[0].y;
+    s.forEach(g => { g.y = Math.round(cur); cur += g.h + gap; });
+  }
+  gbRenderAll();
+  gbSaveLocal();
+  gbShowToast("정렬을 적용했습니다.");
+}
+
+function gbMoveLayer(dir) {
+  if (gbSelectedIds.length !== 1) return;
+  const idx = gbState.gadgets.findIndex(x => x.id === gbSelectedIds[0]);
+  const target = idx + dir;
+  if (idx < 0 || target < 0 || target >= gbState.gadgets.length) return;
+  gbPushUndo();
+  const [item] = gbState.gadgets.splice(idx, 1);
+  gbState.gadgets.splice(target, 0, item);
+  gbRenderAll();
+  gbSaveLocal();
+}
+
+function gbDuplicate() {
+  if (gbSelectedIds.length !== 1) return;
+  const g = gbState.gadgets.find(x => x.id === gbSelectedIds[0]);
+  if (!g) return;
+  gbPushUndo();
+  const copy = { ...g, id: "g_" + Date.now(), x: g.x + 20, y: g.y + 20 };
+  gbState.gadgets.push(copy);
+  gbSelectedIds = [copy.id];
+  gbRenderAll();
+  gbSaveLocal();
+}
+
+function gbDeleteSelected() {
+  if (!gbSelectedIds.length) return;
+  gbPushUndo();
+  gbState.gadgets = gbState.gadgets.filter(g => !gbSelectedIds.includes(g.id));
+  gbSelectedIds = [];
+  gbRenderAll();
+  gbSaveLocal();
+}
+
+function gbClearAll() {
+  if (!confirm("가상 창에 올린 가젯을 모두 비울까요?")) return;
+  gbPushUndo();
+  gbState.gadgets = [];
+  gbSelectedIds = [];
+  gbRenderAll();
+  gbSaveLocal();
+}
+
+function gbLoadSample() {
+  if (gbState.gadgets.length && !confirm("현재 배치를 지우고 예시(런처 화면)를 불러올까요?")) return;
+  gbPushUndo();
+  gbState = {
+    winTitle: "SingleLauncher v1.2 (GUI 예시)",
+    winW: 680, winH: 440, dark: gbState.dark,
+    gadgets: [
+      { id: "s1", type: "tabs", x: 10, y: 10, w: 660, h: 30, text: "메인, 정션연결, 데이터복사, 레지스트리, 정보", note: "각 탭 클릭 시 해당 설정 화면 전환" },
+      { id: "s2", type: "group", x: 10, y: 50, w: 660, h: 120, text: "실행 대상 및 옵션", note: "" },
+      { id: "s3", type: "label", x: 20, y: 70, w: 90, h: 26, text: "실행 파일:", note: "" },
+      { id: "s4", type: "path", x: 110, y: 70, w: 540, h: 28, text: "C:\\Tools\\App.exe", note: "드래그앤드롭 또는 [찾기]로 파일 지정" },
+      { id: "s5", type: "label", x: 20, y: 110, w: 90, h: 26, text: "실행 인수:", note: "" },
+      { id: "s6", type: "input", x: 110, y: 110, w: 300, h: 28, text: "/silent", note: "명령줄 인수 입력" },
+      { id: "s7", type: "checkbox", x: 430, y: 110, w: 200, h: 26, text: "단일 실행 (중복 방지)", note: "연결 프로그램 중복 실행 차단" },
+      { id: "s8", type: "list", x: 10, y: 180, w: 660, h: 170, text: "기능 탭, 상태, 연결 경로", note: "활성/비활성 색상 표시, 클릭 시 탭 이동" },
+      { id: "s9", type: "button", x: 370, y: 360, w: 90, h: 36, text: "저장", note: "변경 시에만 활성화, ini 파일에 저장" },
+      { id: "s10", type: "button", x: 470, y: 360, w: 100, h: 36, text: "실행 테스트", note: "준비 작업 후 연결 프로그램 실행" },
+      { id: "s11", type: "button", x: 580, y: 360, w: 90, h: 36, text: "종료", note: "원복 작업 후 프로그램 종료" }
+    ]
+  };
+  gbSelectedIds = [];
+  gbSyncWindowInputs();
+  gbRenderAll();
+  gbSaveLocal();
+  gbShowToast("예시 화면을 불러왔습니다.");
+}
+
+function gbBuildSpecText() {
+  const lines = [];
+  lines.push(`# GUI 기본틀 설계도: ${gbState.winTitle}`);
+  lines.push(`- **전체 창 크기**: 가로 ${gbState.winW}px × 세로 ${gbState.winH}px (상단 제목줄 30px 포함) · 테마: ${gbState.dark ? "다크" : "라이트"}`);
+  lines.push(`- **배치된 가젯 목록 (총 ${gbState.gadgets.length}개)**:`);
+  lines.push(`| 번호 | 종류 | 표시 문구 / 내용 | 위치 (X, Y) | 크기 (W × H) | 동작 메모 |`);
+  lines.push(`| --- | --- | --- | --- | --- | --- |`);
+  gbState.gadgets.forEach((g, i) => {
+    lines.push(`| ${i + 1} | ${GB_TYPE_LABELS[g.type] || g.type} | ${g.text} | (${g.x}, ${g.y}) | ${g.w} × ${g.h} | ${g.note || "-"} |`);
+  });
+  lines.push(``);
+  lines.push(`위 좌표·크기 비율과 동작 메모를 기본틀(와이어프레임)로 참고해서 실제 GUI 레이아웃을 구성해 주세요.`);
+  return lines.join("\n");
+}
+
+function gbCopySpec() {
+  const text = gbBuildSpecText();
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => gbShowToast("AI 설계도를 클립보드에 복사했습니다!"));
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+    gbShowToast("AI 설계도를 복사했습니다!");
+  }
+}
+
+function gbExportJson() {
+  if (typeof exportJSON === "function") { exportJSON(); return; }
+  const blob = new Blob([JSON.stringify(gbState, null, 2)], { type: "application/json;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (gbState.winTitle || "gui_layout").replace(/[\/:*?"<>|]/g, "_") + ".json";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+function gbImportJson(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      if (parsed && !parsed.fields && Array.isArray(parsed.gadgets)) {
+        gbPushUndo(); gbSetState(parsed); gbSaveLocal();
+        gbShowToast("GUI 레이아웃만 불러왔습니다. (요청서 내용은 그대로)");
+      } else if (parsed && (parsed.fields || parsed.checks)) {
+        applyData(parsed); saveState(false);
+        gbShowToast("요청서 + GUI 설계도를 함께 불러왔습니다.");
+      } else {
+        throw new Error("invalid");
+      }
+    } catch (e) { alert("올바른 요청서/GUI 백업 JSON 파일이 아닙니다."); }
+  };
+  r.readAsText(file, "utf-8"); ev.target.value = "";
+}
+
+function gbExportPng() {
+  const c = document.createElement("canvas");
+  const scale = 2;
+  c.width = gbState.winW * scale; c.height = gbState.winH * scale;
+  const ctx = c.getContext("2d");
+  ctx.scale(scale, scale);
+
+  const dk = !!gbState.dark;
+  const winBg = dk ? "#1e242c" : "#f8fafc";
+  const winBar = dk ? "#28303b" : "#e2e8f0";
+  const gBg = dk ? "#262e38" : "#ffffff";
+  const gHead = dk ? "#334155" : "#e2e8f0";
+  const txt = dk ? "#f1f5f9" : "#0f172a";
+  const mut = dk ? "#94a3b8" : "#64748b";
+  const brd = dk ? "#475569" : "#94a3b8";
+
+  ctx.fillStyle = winBg; ctx.fillRect(0, 0, gbState.winW, gbState.winH);
+  ctx.fillStyle = winBar; ctx.fillRect(0, 0, gbState.winW, 30);
+  ctx.strokeStyle = brd; ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, gbState.winW - 1, gbState.winH - 1);
+  ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(gbState.winW, 30); ctx.stroke();
+
+  ctx.fillStyle = txt; ctx.font = "bold 12px Malgun Gothic, sans-serif"; ctx.textBaseline = "middle";
+  ctx.fillText(gbState.winTitle, 10, 15);
+
+  ctx.save(); ctx.translate(0, 30);
+  gbState.gadgets.filter(g => !g.hidden).forEach(g => {
+    ctx.save(); ctx.strokeStyle = brd; ctx.fillStyle = gBg; ctx.lineWidth = 1;
+    ctx.font = "12px Malgun Gothic, sans-serif"; ctx.textBaseline = "middle";
+
+    if (g.type === "group") {
+      ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = winBg;
+      const tw = ctx.measureText(g.text).width + 10;
+      ctx.fillRect(g.x + 8, g.y - 8, tw, 16);
+      ctx.fillStyle = txt; ctx.font = "bold 11.5px Malgun Gothic, sans-serif";
+      ctx.fillText(g.text, g.x + 13, g.y);
+    } else if (g.type === "button") {
+      ctx.fillRect(g.x, g.y, g.w, g.h); ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = txt; ctx.font = "bold 12px Malgun Gothic, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(g.text, g.x + g.w/2, g.y + g.h/2);
+    } else if (g.type === "input" || g.type === "select") {
+      ctx.fillRect(g.x, g.y, g.w, g.h); ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = mut; ctx.fillText(g.text, g.x + 8, g.y + g.h/2);
+    } else if (g.type === "path") {
+      const bw = 52;
+      ctx.fillRect(g.x, g.y, g.w - bw - 4, g.h); ctx.strokeRect(g.x, g.y, g.w - bw - 4, g.h);
+      ctx.fillStyle = mut; ctx.fillText(g.text, g.x + 8, g.y + g.h/2);
+      ctx.fillStyle = gHead; ctx.fillRect(g.x + g.w - bw, g.y, bw, g.h); ctx.strokeRect(g.x + g.w - bw, g.y, bw, g.h);
+      ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText("찾기", g.x + g.w - bw/2, g.y + g.h/2);
+    } else if (g.type === "label") {
+      ctx.fillStyle = txt; ctx.font = "bold 12px Malgun Gothic, sans-serif";
+      ctx.fillText(g.text, g.x + 4, g.y + g.h/2);
+    } else if (g.type === "checkbox" || g.type === "radio") {
+      ctx.strokeRect(g.x + 2, g.y + (g.h - 14)/2, 14, 14);
+      ctx.fillStyle = txt; ctx.fillText(g.text, g.x + 22, g.y + g.h/2);
+    } else if (g.type === "tabs") {
+      const parts = g.text.split(",").map(s => s.trim()).filter(Boolean);
+      let tx = g.x + 4;
+      parts.forEach((p, idx) => {
+        const w = ctx.measureText(p).width + 20;
+        ctx.fillStyle = idx === 0 ? gBg : gHead;
+        ctx.fillRect(tx, g.y + 4, w, g.h - 4); ctx.strokeRect(tx, g.y + 4, w, g.h - 4);
+        ctx.fillStyle = txt; ctx.fillText(p, tx + 10, g.y + g.h/2 + 2);
+        tx += w + 3;
+      });
+    } else if (g.type === "list") {
+      ctx.fillRect(g.x, g.y, g.w, g.h); ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = gHead; ctx.fillRect(g.x, g.y, g.w, 24); ctx.strokeRect(g.x, g.y, g.w, 24);
+      ctx.fillStyle = txt; ctx.font = "bold 11.5px Malgun Gothic, sans-serif";
+      ctx.fillText(g.text.split(",").map(s => s.trim()).join("  |  "), g.x + 8, g.y + 12);
+    } else if (g.type === "progress") {
+      ctx.fillStyle = gHead; ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = "#3b82f6"; ctx.fillRect(g.x, g.y, g.w * 0.58, g.h);
+      ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText(g.text, g.x + g.w/2, g.y + g.h/2);
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = (gbState.winTitle || "gui_mockup").replace(/[\\/:*?"<>|]/g, "_") + ".png";
+  a.click();
+  gbShowToast("PNG 이미지를 저장했습니다!");
+}
+
+let gbHasFocus = false;
+document.addEventListener("pointerdown", (e) => {
+  const root = document.getElementById("gbApp");
+  gbHasFocus = !!(root && root.contains(e.target));
+}, true);
+
+window.addEventListener("keydown", (e) => {
+  const pane = document.getElementById("pane-gui");
+  if (!pane || pane.hidden || !gbHasFocus) return;
+  const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); gbUndo(); return; }
+  if (!gbSelectedIds.length) return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); gbDeleteSelected(); return; }
+  const step = e.shiftKey ? 1 : 10;
+  let moved = false;
+  gbState.gadgets.forEach(g => {
+    if (!gbSelectedIds.includes(g.id) || g.locked) return;
+    if (e.key === "ArrowLeft")  { g.x = Math.max(0, g.x - step); moved = true; }
+    else if (e.key === "ArrowRight") { g.x = Math.min(gbState.winW - 20, g.x + step); moved = true; }
+    else if (e.key === "ArrowUp")    { g.y = Math.max(0, g.y - step); moved = true; }
+    else if (e.key === "ArrowDown")  { g.y = Math.min(gbState.winH - 50, g.y + step); moved = true; }
+  });
+  if (moved) { e.preventDefault(); gbRenderAll(); gbSaveLocal(); }
+});
+
+(function gbInit() {
+  gbApplyTheme();
+  gbSyncWindowInputs();
+  gbRenderAll();
+  window.addEventListener("load", () => requestAnimationFrame(gbRenderWindowSize));
+})();
+
 </script>
 </body>
 </html>
